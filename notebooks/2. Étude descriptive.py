@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 
@@ -208,21 +208,22 @@ def _(data, np, plt):
 
     fig, ax = plt.subplots(figsize=(12, 8), subplot_kw=dict(aspect="equal"))
 
-    wedges, texts = ax.pie(
-        events_type_counts,
-        wedgeprops=dict(width=0.4)
-    )
+    wedges, texts = ax.pie(events_type_counts, wedgeprops=dict(width=0.4))
 
     for i, p in enumerate(wedges):
-        ang = (p.theta2 - p.theta1)/2. + p.theta1
+        ang = (p.theta2 - p.theta1) / 2.0 + p.theta1
         y = np.sin(np.deg2rad(ang))
         x = np.cos(np.deg2rad(ang))
         horizontalalignment = {-1: "right", 1: "left"}[int(np.sign(x))]
         ax.annotate(
-            "{} : {:2.2f}%".format(events_type_counts.index[i], events_type_counts.iloc[i] * 100),
-            xy=(x, y), xytext=(1.1*np.sign(x), 1.4*y),
+            "{} : {:2.2f}%".format(
+                events_type_counts.index[i], events_type_counts.iloc[i] * 100
+            ),
+            xy=(x, y),
+            xytext=(1.1 * np.sign(x), 1.4 * y),
             fontsize=16,
-            horizontalalignment=horizontalalignment)
+            horizontalalignment=horizontalalignment,
+        )
 
     ax.set_title("Proportion des types d'événements de l'échantillon", fontsize=18)
     plt.show()
@@ -280,18 +281,35 @@ def _(mo):
 @app.cell
 def _(data, plt):
     import matplotlib.ticker as mtick
-    num_sessions_per_user = data[['user_id', 'user_session']].groupby('user_id').count()['user_session'].value_counts().sort_values(ascending=False)
+
+    num_sessions_per_user = (
+        data[["user_id", "user_session"]]
+        .groupby("user_id")
+        .count()["user_session"]
+        .value_counts()
+        .sort_values(ascending=False)
+    )
     num_sessions_per_user /= num_sessions_per_user.sum()
     plt.figure(figsize=(14, 9))
     n_bars = 12
-    _rects = plt.bar(num_sessions_per_user[:n_bars].index, height=num_sessions_per_user[:n_bars])
+    _rects = plt.bar(
+        num_sessions_per_user[:n_bars].index, height=num_sessions_per_user[:n_bars]
+    )
     for _rect in _rects:
         height = _rect.get_height()
-        plt.gca().annotate('{:2.2f}%'.format(height * 100), xy=(_rect.get_x() + _rect.get_width() / 2, height), xytext=(0, 3), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
+        plt.gca().annotate(
+            "{:2.2f}%".format(height * 100),
+            xy=(_rect.get_x() + _rect.get_width() / 2, height),
+            xytext=(0, 3),
+            textcoords="offset points",
+            fontsize=16 * 10 / n_bars,
+            ha="center",
+            va="bottom",
+        )
     plt.ylabel("Proportion d'utilisateurs")
     plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.xticks(range(1, n_bars + 1))
-    plt.xlabel('Nombre de sessions')
+    plt.xlabel("Nombre de sessions")
     plt.title("Proportion d'utilisateurs par nombre de sessions", fontsize=16)
     plt.show()
     return mtick, n_bars
@@ -310,10 +328,12 @@ def _(mo):
 @app.cell
 def _(data, np):
     data_purchase = data.copy()
-    data_purchase['purchased'] = np.where(data_purchase['event_type'] == "purchase", 1, 0)
-    data_purchase['purchased'] = data_purchase \
-        .groupby(["user_session"])['purchased'] \
-        .transform("max")
+    data_purchase["purchased"] = np.where(
+        data_purchase["event_type"] == "purchase", 1, 0
+    )
+    data_purchase["purchased"] = data_purchase.groupby(["user_session"])[
+        "purchased"
+    ].transform("max")
 
     data_purchase["purchased"].value_counts() / data_purchase["purchased"].shape[0]
     return
@@ -340,13 +360,20 @@ def _(mo):
 @app.cell
 def _(data, np):
     data_categories = data.copy()
-    data_categories["category"] = data_categories["category_code"].str.split(".", expand=True)[0]
+    data_categories["category"] = data_categories["category_code"].str.split(
+        ".", expand=True
+    )[0]
 
     for event_type in ["view", "cart", "purchase"]:
-        data_categories["event_{}".format(event_type)] = np.where(data_categories["event_type"] == event_type, 1, 0)
+        data_categories["event_{}".format(event_type)] = np.where(
+            data_categories["event_type"] == event_type, 1, 0
+        )
 
-    data_categories = data_categories[["event_view", "event_cart", "event_purchase", "category"]] \
-        .groupby("category").sum()
+    data_categories = (
+        data_categories[["event_view", "event_cart", "event_purchase", "category"]]
+        .groupby("category")
+        .sum()
+    )
     data_categories.head()
     return (data_categories,)
 
@@ -362,13 +389,21 @@ def _(mo):
 @app.cell
 def _(data_categories, n_bars, plt):
     plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_view'])
+    _rects = plt.barh(data_categories.index, width=data_categories["event_view"])
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{}'.format(int(_width)), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
-    plt.xlabel('Nombre de vues')
-    plt.title('Nombre de vues par catégorie de produit', fontsize=16)
+        plt.gca().annotate(
+            "{}".format(int(_width)),
+            xy=(_width, _rect.get_y()),
+            xytext=(30, 5),
+            textcoords="offset points",
+            fontsize=16 * 10 / n_bars,
+            ha="center",
+            va="bottom",
+        )
+    plt.ylabel("Catégorie")
+    plt.xlabel("Nombre de vues")
+    plt.title("Nombre de vues par catégorie de produit", fontsize=16)
     plt.show()
     return
 
@@ -386,11 +421,19 @@ def _(mo):
 @app.cell
 def _(data_categories, n_bars, plt):
     plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_purchase'])
+    _rects = plt.barh(data_categories.index, width=data_categories["event_purchase"])
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{}'.format(int(_width)), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
+        plt.gca().annotate(
+            "{}".format(int(_width)),
+            xy=(_width, _rect.get_y()),
+            xytext=(30, 5),
+            textcoords="offset points",
+            fontsize=16 * 10 / n_bars,
+            ha="center",
+            va="bottom",
+        )
+    plt.ylabel("Catégorie")
     plt.xlabel("Nombre d'achats")
     plt.title("Nombre d'achats par catégorie de produit", fontsize=16)
     plt.show()
@@ -408,12 +451,23 @@ def _(mo):
 @app.cell
 def _(data_categories, mtick, n_bars, plt):
     plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_purchase'] / data_categories['event_view'])
+    _rects = plt.barh(
+        data_categories.index,
+        width=data_categories["event_purchase"] / data_categories["event_view"],
+    )
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{:2.2f}%'.format(_width * 100), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
-    plt.xlabel('Ratio')
+        plt.gca().annotate(
+            "{:2.2f}%".format(_width * 100),
+            xy=(_width, _rect.get_y()),
+            xytext=(30, 5),
+            textcoords="offset points",
+            fontsize=16 * 10 / n_bars,
+            ha="center",
+            va="bottom",
+        )
+    plt.ylabel("Catégorie")
+    plt.xlabel("Ratio")
     plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(xmax=1, decimals=1))
     plt.title("Ratio du nombre d'achats par nombre de vues", fontsize=16)
     plt.show()

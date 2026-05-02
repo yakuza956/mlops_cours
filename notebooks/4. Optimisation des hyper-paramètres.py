@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 
@@ -208,14 +208,12 @@ def _():
     from typing import Any, TypedDict
     from collections.abc import Callable
 
-
-
     class ModelSpec(TypedDict, total=True):
         name: str
         model_class: Callable[..., Any]  # Covers LGBMClassifier()
         params: dict[str, Any]  # Accepts hp.uniform etc.
         override_schemas: dict[str, type]
-    
+
     MODEL_SPECS: list[ModelSpec] = {
         "name": "LightGBM",
         "model_class": LGBMClassifier,
@@ -232,8 +230,11 @@ def _():
             "reg_lambda": hp.choice("reg_lambda", [0, 1e-1, 1, 2, 5, 10]),
         },
         "override_schemas": {
-            "num_leaves": int, "min_child_samples": int, "max_depth": int, "num_iterations": int
-        }
+            "num_leaves": int,
+            "min_child_samples": int,
+            "max_depth": int,
+            "num_iterations": int,
+        },
     }
     return LGBMClassifier, MODEL_SPECS, fmin, tpe
 
@@ -261,14 +262,16 @@ def _(mo):
 
 
 @app.cell
-def _(LGBMClassifier, MODEL_SPECS: "list[ModelSpec]", X, fmin, np, tpe, y):
+def _(LGBMClassifier, MODEL_SPECS, X, fmin, np, tpe, y):
     from sklearn.model_selection import RepeatedKFold
 
     def optimize_hyp(instance, training_set, search_space, metric, evals=10):
         # Fonction que l'on souhaite minimiser (inverse de tau)
         def objective(params):
-            for param in set(list(MODEL_SPECS["override_schemas"].keys())).intersection(set(params.keys())):
-                cast_instance = MODEL_SPECS['override_schemas'][param]
+            for param in set(list(MODEL_SPECS["override_schemas"].keys())).intersection(
+                set(params.keys())
+            ):
+                cast_instance = MODEL_SPECS["override_schemas"][param]
                 params[param] = cast_instance(params[param])
 
             # On répète 3 fois un 5-Fold
@@ -285,9 +288,7 @@ def _(LGBMClassifier, MODEL_SPECS: "list[ModelSpec]", X, fmin, np, tpe, y):
                 model.fit(X_fold_train, y_fold_train)
 
                 # On calcule le score du modèle sur le test
-                scores_test.append(
-                    metric(y_fold_test, model.predict(X_fold_test))
-                )
+                scores_test.append(metric(y_fold_test, model.predict(X_fold_test)))
 
             return np.mean(scores_test)
 
@@ -305,17 +306,20 @@ def _(mo):
 
 
 @app.cell
-def _(MODEL_SPECS: "list[ModelSpec]", X_train, optimize_hyp, y_train):
+def _(MODEL_SPECS, X_train, optimize_hyp, y_train):
     from sklearn.metrics import f1_score
 
     import warnings
-    warnings.filterwarnings('ignore')
+
+    warnings.filterwarnings("ignore")
 
     optimum_params = optimize_hyp(
-        MODEL_SPECS['model_class'],
+        MODEL_SPECS["model_class"],
         training_set=(X_train, y_train),
         search_space=MODEL_SPECS["params"],
-        metric=lambda x, y: -f1_score(x, y), # Problème de minimisation = inverse du score
+        metric=lambda x, y: (
+            -f1_score(x, y)
+        ),  # Problème de minimisation = inverse du score
         evals=MODEL_SPECS["max_evals"],
     )
     return f1_score, optimum_params
@@ -346,14 +350,14 @@ def _(mo):
 @app.cell
 def _(
     LGBMClassifier,
-    MODEL_SPECS: "list[ModelSpec]",
+    MODEL_SPECS,
     X_train,
     optimum_params,
     y_train,
 ):
     # Chaque paramètres dont le schéma est surchargé est casté vers le bon type
-    for param in MODEL_SPECS['override_schemas']:
-        cast_instance = MODEL_SPECS['override_schemas'][param]
+    for param in MODEL_SPECS["override_schemas"]:
+        cast_instance = MODEL_SPECS["override_schemas"][param]
         optimum_params[param] = cast_instance(optimum_params[param])
 
     model = LGBMClassifier(**optimum_params)
@@ -366,7 +370,11 @@ def _(X_test, f1_score, model, y_test):
     from sklearn.metrics import recall_score, precision_score
 
     print("F1 Score : {:2.1f}%".format(f1_score(y_test, model.predict(X_test)) * 100))
-    print("Precision : {:2.1f}%".format(precision_score(y_test, model.predict(X_test)) * 100))
+    print(
+        "Precision : {:2.1f}%".format(
+            precision_score(y_test, model.predict(X_test)) * 100
+        )
+    )
     print("Recall : {:2.1f}%".format(recall_score(y_test, model.predict(X_test)) * 100))
     return
 
@@ -416,7 +424,9 @@ def _(X_test, model, plt, y_test):
     from sklearn.calibration import calibration_curve
 
     prob_pos = model.predict_proba(X_test)[:, 1]
-    fraction_of_positives, mean_predicted_value = calibration_curve(y_test, prob_pos, n_bins=20)
+    fraction_of_positives, mean_predicted_value = calibration_curve(
+        y_test, prob_pos, n_bins=20
+    )
 
     plt.figure(figsize=(16, 10))
     plt.plot([0, 1], [0, 1], "k--", label="Perfectly calibrated", alpha=0.6)

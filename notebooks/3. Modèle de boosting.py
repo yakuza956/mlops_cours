@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 
@@ -98,11 +98,13 @@ def _(data, np):
     events_per_session = data.loc[~data["user_session"].isna(), :].copy()
 
     # On crée une colonne purchase qui vaut 0 ou 1 en fonction de la colonne event_type
-    events_per_session['purchased'] = np.where(events_per_session['event_type'] == "purchase", 1, 0)
+    events_per_session["purchased"] = np.where(
+        events_per_session["event_type"] == "purchase", 1, 0
+    )
     # On agrège par session et par produit pour savoir si ce dernier a été acheté dans la session
-    events_per_session['purchased'] = events_per_session \
-        .groupby(["user_session", "product_id"])['purchased'] \
-        .transform("max")
+    events_per_session["purchased"] = events_per_session.groupby(
+        ["user_session", "product_id"]
+    )["purchased"].transform("max")
 
     events_per_session.sample(n=5)
     return (events_per_session,)
@@ -121,14 +123,20 @@ def _(mo):
 @app.cell
 def _(events_per_session, np):
     # On détermine combien de fois l'utilisateur a vu de produits dans la session
-    events_per_session['num_views_session'] = np.where(events_per_session['event_type'] == "view", 1, 0)
-    events_per_session['num_views_session'] = events_per_session.groupby(["user_session"]) \
-        ['num_views_session'].transform("sum")
+    events_per_session["num_views_session"] = np.where(
+        events_per_session["event_type"] == "view", 1, 0
+    )
+    events_per_session["num_views_session"] = events_per_session.groupby(
+        ["user_session"]
+    )["num_views_session"].transform("sum")
 
     # On détermine combien de fois l'utilisateur a vu un produit en particulier dans la session
-    events_per_session['num_views_product'] = np.where(events_per_session['event_type'] == "view", 1, 0)
-    events_per_session['num_views_product'] = events_per_session.groupby(["user_session", "product_id"]) \
-        ['num_views_product'].transform("sum")
+    events_per_session["num_views_product"] = np.where(
+        events_per_session["event_type"] == "view", 1, 0
+    )
+    events_per_session["num_views_product"] = events_per_session.groupby(
+        ["user_session", "product_id"]
+    )["num_views_product"].transform("sum")
 
     events_per_session.sample(n=5)
     return
@@ -144,10 +152,16 @@ def _(mo):
 
 @app.cell
 def _(events_per_session):
-    events_per_session['category'] = events_per_session['category_code'] \
-        .str.split(".",expand=True)[0].astype('category')
-    events_per_session['sub_category'] = events_per_session['category_code'] \
-        .str.split(".",expand=True)[1].astype('category')
+    events_per_session["category"] = (
+        events_per_session["category_code"]
+        .str.split(".", expand=True)[0]
+        .astype("category")
+    )
+    events_per_session["sub_category"] = (
+        events_per_session["category_code"]
+        .str.split(".", expand=True)[1]
+        .astype("category")
+    )
     return
 
 
@@ -161,7 +175,9 @@ def _(mo):
 
 @app.cell
 def _(events_per_session, pd):
-    events_per_session["event_time"] = pd.to_datetime(events_per_session["event_time"], utc=True)
+    events_per_session["event_time"] = pd.to_datetime(
+        events_per_session["event_time"], utc=True
+    )
 
     events_per_session["hour"] = events_per_session["event_time"].dt.hour
     events_per_session["minute"] = events_per_session["event_time"].dt.minute
@@ -182,11 +198,11 @@ def _(mo):
 @app.cell
 def _(events_per_session, pd):
     # On calcule la date minimum et maximum de chaque session
-    sessions_duration = events_per_session \
-        .groupby("user_session").agg(
-            {"event_time": ["min", "max"]}
-        ) \
+    sessions_duration = (
+        events_per_session.groupby("user_session")
+        .agg({"event_time": ["min", "max"]})
         .reset_index()
+    )
 
     # On converti les colonnes max et min vers les datetime
     sessions_duration["amax"] = pd.to_datetime(sessions_duration["event_time"]["max"])
@@ -195,7 +211,9 @@ def _(events_per_session, pd):
     # On aplati au niveau 0 les colonnes
     sessions_duration.columns = sessions_duration.columns.get_level_values(0)
     # On calcule la durée totale, en secondes, de chaque TimeDelta
-    sessions_duration["duration"] = (sessions_duration["amax"] - sessions_duration["amin"]).dt.seconds
+    sessions_duration["duration"] = (
+        sessions_duration["amax"] - sessions_duration["amin"]
+    ).dt.seconds
     sessions_duration.head()
     return (sessions_duration,)
 
@@ -210,15 +228,16 @@ def _(mo):
 
 @app.cell
 def _(events_per_session, sessions_duration):
-    dataset = events_per_session \
-        .sort_values("event_time") \
-        .drop_duplicates(["event_type", "product_id", "user_id", "user_session"]) \
-        .loc[events_per_session["event_type"].isin(["cart", "purchase"])] \
+    dataset = (
+        events_per_session.sort_values("event_time")
+        .drop_duplicates(["event_type", "product_id", "user_id", "user_session"])
+        .loc[events_per_session["event_type"].isin(["cart", "purchase"])]
         .merge(
             sessions_duration[["user_session", "duration"]],
             how="left",
-            on="user_session"
+            on="user_session",
         )
+    )
 
     dataset.head()
     return (dataset,)
@@ -240,17 +259,18 @@ def _(mo):
 
 @app.cell
 def _(dataset):
-    count_prev_sessions = dataset[["user_id", "user_session", "event_time"]] \
-        .sort_values("event_time") \
-        .groupby(["user_id", "user_session"]) \
-        .first() \
+    count_prev_sessions = (
+        dataset[["user_id", "user_session", "event_time"]]
+        .sort_values("event_time")
+        .groupby(["user_id", "user_session"])
+        .first()
         .reset_index()
+    )
 
     # cumcount permet de faire un comptage cumulé des lignes : 0, 1, 2, 3, ...
-    count_prev_sessions["num_prev_sessions"] = count_prev_sessions \
-        .sort_values("event_time") \
-        .groupby("user_id") \
-        .cumcount()
+    count_prev_sessions["num_prev_sessions"] = (
+        count_prev_sessions.sort_values("event_time").groupby("user_id").cumcount()
+    )
 
     count_prev_sessions.head()
     return (count_prev_sessions,)
@@ -266,7 +286,11 @@ def _(mo):
 
 @app.cell
 def _(count_prev_sessions, dataset):
-    dataset_1 = dataset.merge(count_prev_sessions[['user_session', 'num_prev_sessions']], how='left', on='user_session')
+    dataset_1 = dataset.merge(
+        count_prev_sessions[["user_session", "num_prev_sessions"]],
+        how="left",
+        on="user_session",
+    )
     return (dataset_1,)
 
 
@@ -280,10 +304,25 @@ def _(mo):
 
 @app.cell
 def _(dataset_1):
-    view_prev_session = dataset_1[['user_id', 'user_session', 'event_time', 'product_id']]
-    view_prev_session = view_prev_session.sort_values('event_time').groupby(['user_id', 'user_session', 'product_id']).first().reset_index()
-    view_prev_session['num_prev_product_views'] = view_prev_session.sort_values('event_time').groupby(['user_id', 'product_id']).cumcount()
-    dataset_2 = dataset_1.merge(view_prev_session[['user_session', 'product_id', 'num_prev_product_views']], how='left', on=['user_session', 'product_id'])
+    view_prev_session = dataset_1[
+        ["user_id", "user_session", "event_time", "product_id"]
+    ]
+    view_prev_session = (
+        view_prev_session.sort_values("event_time")
+        .groupby(["user_id", "user_session", "product_id"])
+        .first()
+        .reset_index()
+    )
+    view_prev_session["num_prev_product_views"] = (
+        view_prev_session.sort_values("event_time")
+        .groupby(["user_id", "product_id"])
+        .cumcount()
+    )
+    dataset_2 = dataset_1.merge(
+        view_prev_session[["user_session", "product_id", "num_prev_product_views"]],
+        how="left",
+        on=["user_session", "product_id"],
+    )
     return (dataset_2,)
 
 
@@ -297,8 +336,12 @@ def _(mo):
 
 @app.cell
 def _(dataset_2, os):
-    dataset_3 = dataset_2.sort_values('event_time').drop_duplicates(['user_session', 'product_id', 'purchased']).drop(['event_time', 'event_type', 'category_code', 'category_id'], axis=1)
-    dataset_3.to_csv(os.path.expanduser('data/dataset.csv'), index=False)
+    dataset_3 = (
+        dataset_2.sort_values("event_time")
+        .drop_duplicates(["user_session", "product_id", "purchased"])
+        .drop(["event_time", "event_type", "category_code", "category_id"], axis=1)
+    )
+    dataset_3.to_csv(os.path.expanduser("data/dataset.csv"), index=False)
     dataset_3.head()
     return (dataset_3,)
 
@@ -313,9 +356,9 @@ def _(mo):
 
 @app.cell
 def _(dataset_3):
-    print('Taille du jeu de données :', dataset_3.shape[0])
-    print('Proportion des classes :')
-    dataset_3['purchased'].value_counts() / dataset_3.shape[0]
+    print("Taille du jeu de données :", dataset_3.shape[0])
+    print("Proportion des classes :")
+    dataset_3["purchased"].value_counts() / dataset_3.shape[0]
     return
 
 
@@ -329,7 +372,7 @@ def _(mo):
 
 @app.cell
 def _(dataset_3, os):
-    dataset_3.to_csv(os.path.expanduser('data/primary1.csv'), index=False)
+    dataset_3.to_csv(os.path.expanduser("data/primary1.csv"), index=False)
     return
 
 
@@ -348,15 +391,14 @@ def _(dataset_3):
     from sklearn.preprocessing import LabelEncoder
 
     # Le DataFrame features est la base d'apprentissage encodée numériquement
-    features = dataset_3.drop(['user_id', 'user_session'], axis=1).copy()
+    features = dataset_3.drop(["user_id", "user_session"], axis=1).copy()
 
     for label in ["category", "sub_category", "brand"]:
         features[label] = features[label].astype("string").fillna("unknown")
         encoder = LabelEncoder()
         features[label] = encoder.fit_transform(features[label])
 
-
-    features['weekday'] = features['weekday'].astype(int)
+    features["weekday"] = features["weekday"].astype(int)
     features.head()
     return (features,)
 
@@ -388,11 +430,11 @@ def _(features, pd):
     from sklearn.model_selection import train_test_split
 
     X = features.drop("purchased", axis=1)
-    y = features['purchased']
+    y = features["purchased"]
     columns_to_convert = ["brand", "category", "sub_category"]
 
     for col in columns_to_convert:
-        X[col] = pd.to_numeric(X[col], errors='coerce')
+        X[col] = pd.to_numeric(X[col], errors="coerce")
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.25, random_state=40
     )
@@ -503,7 +545,7 @@ def _(RepeatedKFold):
         "min_child_samples": 10,
         "max_depth": 12,
         "n_estimators": 100,
-        "learning_rate": 0.1
+        "learning_rate": 0.1,
     }
     return hyp_params, rep_kfold
 
@@ -522,14 +564,18 @@ def _(LGBMClassifier, X, f1_score, hyp_params, rep_kfold, y):
     scores_test = []
     n_iter = 1
     for train_I, test_I in rep_kfold.split(X):
-        print('Itération {} du k-Fold'.format(n_iter))
-        X_fold_train = X.iloc[train_I, :]  # On récupère les indices des sous-échantillons
+        print("Itération {} du k-Fold".format(n_iter))
+        X_fold_train = X.iloc[
+            train_I, :
+        ]  # On récupère les indices des sous-échantillons
         y_fold_train = y.iloc[train_I]
         X_fold_test = X.iloc[test_I, :]
         y_fold_test = y.iloc[test_I]
-        model = LGBMClassifier(**hyp_params, objective='binary', verbose=-1)
+        model = LGBMClassifier(**hyp_params, objective="binary", verbose=-1)
         model.fit(X_fold_train, y_fold_train)
-        scores_train.append(f1_score(y_fold_train, model.predict(X_fold_train)))  # On entraîne un LightGBM avec les paramètres par défaut
+        scores_train.append(
+            f1_score(y_fold_train, model.predict(X_fold_train))
+        )  # On entraîne un LightGBM avec les paramètres par défaut
         scores_test.append(f1_score(y_fold_test, model.predict(X_fold_test)))
         n_iter = n_iter + 1  # On calcule le score du modèle sur le test
     return scores_test, scores_train
@@ -550,10 +596,9 @@ def _(np, pd, plt, scores_test, scores_train, sns):
     print("Score Train médian : {:2.1f}%".format(np.mean(scores_train) * 100))
     print("Score Test médian : {:2.1f}%".format(np.mean(scores_test) * 100))
 
-    scores = pd.DataFrame.from_dict({
-        "Train Set": scores_train,
-        "Test Set": scores_test
-    })
+    scores = pd.DataFrame.from_dict(
+        {"Train Set": scores_train, "Test Set": scores_test}
+    )
 
     plt.figure(figsize=(14, 4))
     sns.boxplot(data=scores, orient="h")
@@ -575,7 +620,7 @@ def _(mo):
 
 @app.cell
 def _(LGBMClassifier, X_train, hyp_params, y_train):
-    model_1 = LGBMClassifier(**hyp_params, objective='binary', verbose=-1)
+    model_1 = LGBMClassifier(**hyp_params, objective="binary", verbose=-1)
     model_1.fit(X_train, y_train)
     return (model_1,)
 
@@ -590,8 +635,14 @@ def _(mo):
 
 @app.cell
 def _(X_test, X_train, f1_score, model_1, y_test, y_train):
-    print('Score Train : {:2.1f}%'.format(f1_score(y_train, model_1.predict(X_train)) * 100))
-    print('Score Test : {:2.1f}%'.format(f1_score(y_test, model_1.predict(X_test)) * 100))
+    print(
+        "Score Train : {:2.1f}%".format(
+            f1_score(y_train, model_1.predict(X_train)) * 100
+        )
+    )
+    print(
+        "Score Test : {:2.1f}%".format(f1_score(y_test, model_1.predict(X_test)) * 100)
+    )
     return
 
 
@@ -663,8 +714,17 @@ def _(mo):
 @app.cell
 def _(X_test, model_1, y_test):
     from sklearn.metrics import recall_score, precision_score
-    print('Precision Test : {:2.1f}%'.format(precision_score(y_test, model_1.predict(X_test)) * 100))
-    print('Recall Test : {:2.1f}%'.format(recall_score(y_test, model_1.predict(X_test)) * 100))
+
+    print(
+        "Precision Test : {:2.1f}%".format(
+            precision_score(y_test, model_1.predict(X_test)) * 100
+        )
+    )
+    print(
+        "Recall Test : {:2.1f}%".format(
+            recall_score(y_test, model_1.predict(X_test)) * 100
+        )
+    )
     return
 
 
