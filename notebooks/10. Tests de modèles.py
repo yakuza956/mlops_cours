@@ -1,10 +1,14 @@
 # /// script
-# dependencies = ["scikit-learn-extra"]
+# requires-python = ">=3.12"
+# dependencies = [
+#     "marimo>=0.23.4",
+#     "scikit-learn-extra",
+# ]
 # ///
 
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 

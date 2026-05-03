@@ -1,0 +1,25 @@
+# Fichier unit systemd pour MLflow sur la VM Linux (GCP).
+# Les commandes sudo / systemctl ne s'exécutent pas dans Marimo : SSH sur la VM uniquement.
+#
+# VM : utilisateur oubbeailye, dossier dédié mlflow-server (venv minimal avec mlflow 3.0.1).
+# Vérifie le binaire sur la VM : source ~/mlflow-server/.venv/bin/activate && which mlflow
+#
+# Bucket GCS (conf/base/parameters.yml) : io-purchase-predict
+# Projet GCP : elated-guild-495111-b5
+#
+# Port 5000 : OK sans root. Pour le port 80, il faut root ou nginx (voir TP).
+# MLflow > 3.0.1 (non conseillé avec UV) : ajouter --allowed-hosts "*"
+
+[Unit]
+Description=MLflow
+After=network.target
+
+[Service]
+Restart=on-failure
+RestartSec=30
+User=oubbeailye
+WorkingDirectory=/home/oubbeailye/mlflow-server
+ExecStart=/home/oubbeailye/mlflow-server/.venv/bin/mlflow server --default-artifact-root gs://io-purchase-predict/mlflow --backend-store-uri sqlite:////home/oubbeailye/mlflow-server/mlflow.db --host 0.0.0.0 --port 5000
+
+[Install]
+WantedBy=multi-user.target

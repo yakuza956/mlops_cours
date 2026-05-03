@@ -3,8 +3,10 @@ This is a boilerplate pipeline 'training'
 generated using Kedro 1.3.1
 """
 
+import os
 import numpy as np
 import pandas as pd
+import mlflow
 
 from collections.abc import Callable
 
@@ -16,6 +18,9 @@ from lightgbm.sklearn import LGBMClassifier
 
 from typing import Any, TypedDict
 from hyperopt import hp, tpe, fmin
+
+from mlflow.models import infer_signature
+import mlflow.sklearn
 
 import warnings
 
@@ -123,20 +128,63 @@ def optimize_hyp(
     return fmin(fn=objective, space=search_space, algo=tpe.suggest, max_evals=max_evals)
 
 
+def save_pr_curve(
+    X: np.ndarray | pd.DataFrame,
+    y: np.ndarray | pd.Series | pd.DataFrame,
+    model: BaseEstimator,
+) -> None:
+    """Écrit la courbe PR dans ``data/08_reporting/pr_curve.png`` (TP)."""
+    from matplotlib import pyplot as plt
+    import matplotlib.ticker as mtick
+    from sklearn.metrics import PrecisionRecallDisplay, precision_recall_curve
+
+    out_path = os.path.expanduser("data/08_reporting/pr_curve.png")
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+
+    plt.figure(figsize=(16, 11))
+    prec, recall, _ = precision_recall_curve(y, model.predict_proba(X)[:, 1], pos_label=1)
+    PrecisionRecallDisplay(precision=prec, recall=recall).plot(ax=plt.gca())
+    plt.title("PR Curve", fontsize=16)
+    plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
+    plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
+    plt.savefig(out_path)
+    plt.close()
+
+
 def auto_ml(
     X_train: np.ndarray,
     y_train: np.ndarray,
     X_test: np.ndarray,
     y_test: np.ndarray,
     max_evals: int = 40,
-) -> dict[str, BaseEstimator]:
+    log_to_mlflow: bool = False,
+    experiment_id: int = -1,
+) -> dict[str, BaseEstimator | str]:
     """
     Runs training of multiple model instances and select the most accurated based on objective function.
     """
-    X = pd.concat((X_train, X_test))
-    y = pd.concat((y_train, y_test))
+    X = pd.concat([pd.DataFrame(X_train), pd.DataFrame(X_test)], ignore_index=True)
 
-    opt_models = []
+    y_train_flat = y_train.squeeze() if isinstance(y_train, pd.DataFrame) else y_train
+    y_test_flat = y_test.squeeze() if isinstance(y_test, pd.DataFrame) else y_test
+
+    y = pd.concat([pd.Series(y_train_flat), pd.Series(y_test_flat)], ignore_index=True)
+
+    opt_models: list[dict[str, Any]] = []
+
+    run_id: str = ""
+    if log_to_mlflow:
+        mlflow.set_tracking_uri(os.getenv("MLFLOW_SERVER", "http://localhost:5000"))
+        exp_id = str(experiment_id)
+        try:
+            mlflow.get_experiment(exp_id)
+        except mlflow.exceptions.MlflowException:
+            if experiment_id == 1:
+                exp_id = mlflow.create_experiment("purchase_predict")
+
+        run = mlflow.start_run(experiment_id=exp_id)
+        run_id = run.info.run_id
+
     for model_specs in MODELS:
         # Finding best hyper-parameters with bayesian optimization
         optimum_params = optimize_hyp(
@@ -164,4 +212,25 @@ def auto_ml(
 
     # In case we have multiple models
     best_model = max(opt_models, key=lambda x: x["score"])
-    return dict(model=best_model)
+
+    mlflow_model_uri = ""
+    if log_to_mlflow:
+        model_metrics = {"f1": best_model["score"]}
+        signature = infer_signature(X_train, best_model["model"].predict(X_train))
+        save_pr_curve(X_test, y_test, best_model["model"])
+
+        mlflow.log_metrics(model_metrics)
+        params_str = {k: str(v) for k, v in best_model["params"].items()}
+        mlflow.log_params(params_str)
+        mlflow.log_artifacts("data/08_reporting", artifact_path="plots")
+        mlflow.log_artifact("data/04_feature/transform_pipeline.pkl")
+
+        mlflow_info = mlflow.sklearn.log_model(best_model["model"], "model", signature=signature)
+        mlflow_model_uri = mlflow_info.model_uri
+        mlflow.end_run()
+
+    return {
+        "model": best_model["model"],
+        "mlflow_run_id": run_id,
+        "mlflow_model_uri": mlflow_model_uri if log_to_mlflow else "",
+    }

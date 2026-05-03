@@ -2,6 +2,19 @@
 from the Kedro defaults. For further information, including these default values, see
 https://docs.kedro.org/en/stable/configure/configuration_basics/#configuration"""
 
+import sys
+
+# MLflow écrit des caractères hors cp1252 dans stdout sur Windows ; évite UnicodeEncodeError.
+for _stream_name in ("stdout", "stderr"):
+    _stream = getattr(sys, _stream_name, None)
+    if _stream is not None:
+        _enc = getattr(_stream, "encoding", "") or ""
+        if _enc.lower() not in ("utf-8", "utf8"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, OSError, ValueError):
+                pass
+
 # Instantiated project hooks.
 # For example, after creating a hooks.py and defining a ProjectHooks class there, do
 # from purchase_predict.hooks import ProjectHooks

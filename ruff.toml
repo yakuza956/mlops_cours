@@ -1,0 +1,5 @@
+# Config Ruff pour tout le dépôt mlops_cours (pre-commit à la racine Git).
+line-length = 120
+
+# Notebooks Marimo du cours : annotations entre cellules / exemples pédagogiques — exclusion du lint strict.
+extend-exclude = ["notebooks"]

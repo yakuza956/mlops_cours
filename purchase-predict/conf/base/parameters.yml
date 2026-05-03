@@ -1,4 +1,12 @@
 test_ratio: 0.3
-automl_max_evals: 10
+automl_max_evals: 1
+mlflow_enabled: true  # Do we log metrics and artifacts to MLflow ?
+mlflow_experiment_id: 1  # Experiment ID associated to this project
 gcp_project_id: elated-guild-495111-b5
+# Données Spark-style : préfixe bucket ``primary/part-*.csv`` sur ``io-purchase-predict``
 gcs_primary_folder: io-purchase-predict/primary
+# Dossier de test TP8 (nom du dossier sur GCS, avec extension) : ``data-test.csv/part-*.csv``
+gcs_test_data_folder: io-purchase-predict/data-test.csv
+
+# Registre MLflow (nom du modèle enregistré)
+mlflow_model_registry: purchase_predict

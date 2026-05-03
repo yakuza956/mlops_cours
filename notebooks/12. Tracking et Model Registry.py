@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 
@@ -763,6 +763,11 @@ app._unparsable_cell(
     """,
     name="_"
 )
+
+
+@app.cell
+def _():
+    return
 
 
 @app.cell(hide_code=True)

@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.23.4"
 app = marimo.App()
 
 
@@ -98,7 +98,7 @@ def _():
     )
 
     # Mettez le chemin de votre kedro local ici, nous allons lancer les cellules pour la suite
-    path_kedro = "/Users/noobzik/Documents/Kaggle/purchase-predict/"
+    path_kedro = "H:/MLOPS/mlops_cours/purchase-predict/"
     X_train = pd.read_csv(
         os.path.expanduser(path_kedro + "data/05_model_input/X_train.csv")
     )
@@ -121,6 +121,7 @@ def _():
         mlflow,
         mtick,
         os,
+        path_kedro,
         plt,
         precision_recall_curve,
         y_test,
@@ -192,9 +193,19 @@ def _(
     hyp_params,
     infer_signature,
     mlflow,
+    path_kedro,
     y_test,
     y_train,
 ):
+    from pathlib import Path
+
+    def _kedro_root() -> Path:
+        # Depuis …/notebooks/11. MLflow.py → projet Kedro voisin `purchase-predict`
+        try:
+            return Path(__file__).resolve().parent.parent / "purchase-predict"
+        except NameError:
+            return Path(path_kedro.rstrip("/\\")).expanduser().resolve()
+
     # Identification de l'interface MLflow
     mlflow.set_tracking_uri("http://127.0.0.1:5000")
     mlflow.set_experiment("purchase_predict")
@@ -209,7 +220,13 @@ def _(
             X_train, model.predict(X_train)
         )  # On calcule le score du modèle sur le test
         input_example = X_test.iloc[0:1].copy()
-        mlflow.log_artifact("data/04_feature/transform_pipeline.pkl")
+        pipeline_pkl = _kedro_root() / "data" / "04_feature" / "transform_pipeline.pkl"
+        if not pipeline_pkl.is_file():
+            raise FileNotFoundError(
+                f"Fichier introuvable : {pipeline_pkl}\n"
+                "Lancez depuis purchase-predict : uv run kedro run --pipeline processing"
+            )
+        mlflow.log_artifact(str(pipeline_pkl))
         mlflow.sklearn.log_model(
             model, "model", signature=signature, input_example=input_example
         )  # Inférer la signature du modèle
@@ -433,7 +450,7 @@ def _(mo):
     [Service]
     Restart=on-failure
     RestartSec=30
-    ExecStart=/home/<user-name>/.venv/bin/mlflow server --default-artifact-root gs://<gcs_bucket_name_here>/mlflow --backend-store-uri sqlite:///mlflow.db --host 0.0.0.0 --port 80
+    ExecStart=/home/ubuntu/purchase-predict/.venv/bin/mlflow server --default-artifact-root gs://io-purchase-predict/mlflow --backend-store-uri sqlite:////home/ubuntu/purchase-predict/mlflow.db --host 0.0.0.0 --port 80
 
 
     [Install]
@@ -519,9 +536,8 @@ def _(mo):
 
 @app.cell
 def _():
-    # magic command not supported in marimo; please file an issue to add support
-    # %%writefile data/mlflow-key.json
-    # # Insérez votre clé ici
+    # Ne commitez jamais le JSON du compte de service : gardez-le en local (ex. purchase-predict/data/)
+    # et définissez GOOGLE_APPLICATION_CREDENTIALS vers ce fichier (voir cellule ci-dessous).
     return
 
 
@@ -534,16 +550,18 @@ def _(mo):
 
 
 @app.cell
-def _(mlflow, os):
-    from google.cloud import storage
+def _():
+    def _(mlflow, os, path_kedro, Path):
+        from google.cloud import storage
 
-    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
-        "notebooks/mlflow.json"
-    )
-    mlflow.set_tracking_uri("http://136.114.127.11:80")
-    # Authentification à Google Cloud avec la clé correspondant au compte de service MLflow
-    # Nouvel URI de l'interface MLflow
-    client = storage.Client()  # Mettez l'adresse de Google Compute Engine ici
+        _key = Path(path_kedro.rstrip("/\\")).expanduser().resolve() / "data" / (
+            "elated-guild-495111-b5-946d635879d2.json"
+        )
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(_key)
+        mlflow.set_tracking_uri("http://136.114.127.11:5000")
+        _ = storage.Client()
+        return
+
     return
 
 
@@ -587,7 +605,7 @@ def _(
             input_example = X_test.iloc[0:1].copy()
             mlflow.sklearn.log_model(
                 model,
-                name="model",
+                "model",
                 signature=signature,
                 input_example=input_example,
             )
